@@ -16,13 +16,13 @@ import me.rerere.rikkahub.data.datastore.WebDavConfig
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.data.repository.ConversationRepository
+import me.rerere.rikkahub.data.sync.S3BackupItem
+import me.rerere.rikkahub.data.sync.S3Sync
 import me.rerere.rikkahub.data.sync.importer.ChatboxImporter
 import me.rerere.rikkahub.data.sync.importer.CherryStudioProviderImporter
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImporter
 import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
 import me.rerere.rikkahub.data.sync.webdav.WebDavSync
-import me.rerere.rikkahub.data.sync.S3BackupItem
-import me.rerere.rikkahub.data.sync.S3Sync
 import me.rerere.rikkahub.utils.UiState
 import java.io.File
 
@@ -172,7 +172,7 @@ class BackupVM(
     }
 
     /**
-     * 导入 DeepSeek 官网导出包（conversations.json）。
+     * 导入 DeepSeek 官网新版导出包（`manifest.json` + `chat_session_index.json` + `chat_sessions` 目录）。
      *
      * 导出包不含任何 provider 配置，因此只写入对话，不改动现有设置。
      */
@@ -188,6 +188,14 @@ class BackupVM(
                 if (exists) skippedExistingConversations++
                 !exists
             },
+            saveAttachment = { attachment ->
+                val entity = filesManager.saveUploadFromBytes(
+                    bytes = attachment.bytes,
+                    displayName = attachment.fileName,
+                    mimeType = attachment.mimeType,
+                )
+                filesManager.getFile(entity).toUri().toString()
+            },
             onConversation = { conversation ->
                 conversationRepository.insertConversation(conversation)
                 importedConversations++
@@ -200,18 +208,20 @@ class BackupVM(
                 "skip $skippedExistingConversations existing, " +
                 "import ${result.importedReasoningParts} reasoning, " +
                 "import ${result.importedSearchParts} search, " +
+                "import ${result.importedAttachmentParts} attachments, " +
                 "degrade ${result.skippedAttachmentParts} attachments, " +
                 "skip ${result.skippedEmptyMessages} empty messages, " +
-                "${result.skippedBranchMessages} branch messages and ${result.skippedConversations} conversations"
+                "${result.branchMessages} branch messages and ${result.skippedConversations} conversations"
         )
         DeepSeekRestoreResult(
             importedConversations = importedConversations,
             skippedExistingConversations = skippedExistingConversations,
             importedReasoningParts = result.importedReasoningParts,
             importedSearchParts = result.importedSearchParts,
+            importedAttachmentParts = result.importedAttachmentParts,
             skippedAttachmentParts = result.skippedAttachmentParts,
             skippedEmptyMessages = result.skippedEmptyMessages,
-            skippedBranchMessages = result.skippedBranchMessages,
+            branchMessages = result.branchMessages,
             skippedConversations = result.skippedConversations,
         )
     }
@@ -294,8 +304,9 @@ data class DeepSeekRestoreResult(
     val skippedExistingConversations: Int,
     val importedReasoningParts: Int,
     val importedSearchParts: Int,
+    val importedAttachmentParts: Int,
     val skippedAttachmentParts: Int,
     val skippedEmptyMessages: Int,
-    val skippedBranchMessages: Int,
+    val branchMessages: Int,
     val skippedConversations: Int,
 )

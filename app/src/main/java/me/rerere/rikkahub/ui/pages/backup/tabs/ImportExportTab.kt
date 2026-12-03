@@ -157,7 +157,7 @@ fun ImportExportTab(
                         }
 
                         "deepseek" -> {
-                            // DeepSeek 官网导出包：只解析 conversations.json，不涉及 provider
+                            // DeepSeek 官网导出包：解析 chat_sessions/*，不涉及 provider
                             val tempFile =
                                 File(context.cacheDir, "temp_deepseek_${System.currentTimeMillis()}.zip")
 
