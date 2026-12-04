@@ -80,6 +80,7 @@ import me.rerere.hugeicons.stroke.McpServer
 import me.rerere.hugeicons.stroke.Megaphone01
 import me.rerere.hugeicons.stroke.Package
 import me.rerere.hugeicons.stroke.ServerStack01
+import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share04
 import me.rerere.hugeicons.stroke.Sun01
@@ -484,6 +485,12 @@ private fun SettingPageContent(
                             }
                         },
                         headlineContent = { Text(stringResource(R.string.setting_page_about)) },
+                    )
+                    item(
+                        onClick = { onNavigate(Screen.QuickStart) },
+                        leadingContent = { Icon(HugeIcons.Rocket01, null) },
+                        supportingContent = { Text(stringResource(R.string.setting_page_quick_start_desc)) },
+                        headlineContent = { Text(stringResource(R.string.setting_page_quick_start)) },
                     )
                     item(
                         onClick = { context.openUrl(DOCS_URL) },
