@@ -155,15 +155,17 @@ cp "$APK_FILE" "$STAGE/app/latest.apk"
 # 顺序很重要：update.json 一旦指向某版本，用户就会去下那个包；
 # 最后传它，保证用户拿到 update.json 时对应的安装包已经在了。
 echo "==> 上传安装包：app/$APK_NAME"
-rsync -az -e "$RSYNC_SSH" \
+# 用 -rltz 而不是 -a：-a 含 -o/-g，会把 CI runner 的 uid/gid（1001）带过来，
+# 服务器上就变成 1001:1001 这种陌生属主。不带 -o/-g/-p 时，落地文件按远端 umask 建成 root:root 0644。
+rsync -rltz -e "$RSYNC_SSH" \
   "$STAGE/app/$APK_NAME" "$REMOTE:$SSH_PATH/app/"
 
 echo "==> 上传固定入口：app/latest.apk"
-rsync -az -e "$RSYNC_SSH" \
+rsync -rltz -e "$RSYNC_SSH" \
   "$STAGE/app/latest.apk" "$REMOTE:$SSH_PATH/app/"
 
 echo "==> 上传更新说明：app/update.json"
-rsync -az -e "$RSYNC_SSH" \
+rsync -rltz -e "$RSYNC_SSH" \
   "$STAGE/app/update.json" "$REMOTE:$SSH_PATH/app/"
 
 # ——— 只保留最近 $KEEP_APK 个安装包，旧的删掉，避免存储无限堆积 ———
