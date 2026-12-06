@@ -25,14 +25,11 @@ object FlowBeeDefaults {
     /**
      * 令牌额度接口路径。
      *
-     * **注意它挂在站点根下，不在 `/v1` 兼容层里**：provider 的 `BalanceOption` 如果填相对路径，
-     * `OpenAIProvider.getBalance` 会把它拼在 `baseUrl`（本站是 `https://flowbee.top/v1`）后面，
-     * 请求到 `/v1/api/usage/token/` —— 实测 404。所以对外一律给绝对地址 [TOKEN_USAGE_URL]。
+     * **挂在站点根下，不在 `/v1` 兼容层里**：站点根由 [siteRootOf] 从 provider 的 `baseUrl`
+     * 推出来（`https://flowbee.top/v1` → `https://flowbee.top`），拼出来才是
+     * `/api/usage/token/`；直接拼在 `baseUrl` 后面会请求到 `/v1/api/usage/token/` —— 实测 404。
      */
     const val TOKEN_USAGE_PATH: String = "/api/usage/token/"
-
-    /** 拼好的绝对地址，供 provider 的 `BalanceOption.apiPath` 使用。 */
-    val TOKEN_USAGE_URL: String = SITE_URL + TOKEN_USAGE_PATH
 
     /**
      * 控制台（概览页）：未登录会先跳登录页。密钥就在这一页，用量与日志也在。
@@ -101,6 +98,12 @@ private class FlowBeeException(message: String) : Exception(message)
  * **余额取的是账户额度而不是令牌额度**：令牌表单默认就是不限额度，这类令牌的
  * `total_available` 恒为 0，照着显示只会得到「不限额度」或者一个假的 0。
  * 账户额度是钱包页那个数字，也是真正卡住请求的上限。站点还没补 `user_quota` 时退回令牌口径。
+ *
+ * 站点只在**这个密钥允许查询用户额度**时才返回 `user_quota`（`allow_user_quota_query`：
+ * 新建密钥默认开，升级前的老密钥由服务端的 `MigrateLegacyTokenUserQuotaQuery` 补开）。
+ *
+ * 这里是余额的**唯一实现**：设置页那张卡片、模型列表的提供商标题、提供商详情页的额度行
+ * 都走它，三处口径与文案从此一致（详情页不再用一条写死的 resultPath 表达式）。
  */
 class FlowBeeClient(
     private val client: OkHttpClient,

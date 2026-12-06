@@ -21,11 +21,15 @@ import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderQuota
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.UsageWindow
-import me.rerere.ai.provider.supportsQuota
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.isBuiltInFlowBee
+import me.rerere.rikkahub.data.datastore.showsQuota
+import me.rerere.rikkahub.data.flowbee.FlowBeeCheck
+import me.rerere.rikkahub.data.flowbee.FlowBeeClient
+import me.rerere.rikkahub.data.flowbee.FlowBeeDefaults
 import me.rerere.rikkahub.utils.SimpleCache
 import me.rerere.rikkahub.utils.toDp
 import org.koin.compose.koinInject
@@ -39,10 +43,14 @@ private val cache = SimpleCache.builder<String, ProviderQuota>()
 /**
  * 查询提供商的额度，结果缓存 2 分钟，失败不缓存。返回 null 表示还在查询。
  *
- * 调用前先用 [supportsQuota] 判断有没有额度可查。
+ * 调用前先用 [showsQuota] 判断有没有额度可查。
  */
 @Composable
 fun rememberProviderQuota(providerSetting: ProviderSetting): Result<ProviderQuota>? {
+    // 内置 FlowBee 的余额口径与站点一致（账户额度 + `/api/status` 实时换算），
+    // 通用的 quotaQuery 表达不了，见下面 rememberFlowBeeQuota
+    if (providerSetting.isBuiltInFlowBee) return rememberFlowBeeQuota(providerSetting)
+
     val providerManager = koinInject<ProviderManager>()
     // 查询配置或登录的账号变了要重新查
     val cacheKey = "${providerSetting.id}," + when (providerSetting) {
@@ -67,6 +75,39 @@ fun rememberProviderQuota(providerSetting: ProviderSetting): Result<ProviderQuot
     return quota
 }
 
+/**
+ * 内置 FlowBee 的额度：交给 [FlowBeeClient]，与设置页那张卡片走同一条链路。
+ *
+ * 账户额度优先，缺 `user_quota` 时才退回令牌口径；查询失败返回 failure 而不是
+ * 造一个 0，界面会照原样显示错误，不会把「查不到」显示成「余额为零」。
+ */
+@Composable
+private fun rememberFlowBeeQuota(providerSetting: ProviderSetting): Result<ProviderQuota>? {
+    val flowBeeClient = koinInject<FlowBeeClient>()
+    val apiKeyProvider = providerSetting as? ProviderSetting.ApiKey
+    val apiKey = apiKeyProvider?.apiKey?.trim().orEmpty()
+    val siteRoot = FlowBeeDefaults.siteRootOf(apiKeyProvider?.baseUrl.orEmpty())
+    val cacheKey = "flowbee:${providerSetting.id}:$apiKey"
+    val quota by produceState(
+        initialValue = cache.getIfPresent(cacheKey)?.let { Result.success(it) },
+        cacheKey,
+    ) {
+        val cached = cache.getIfPresent(cacheKey)
+        if (cached != null) {
+            value = Result.success(cached)
+            return@produceState
+        }
+        value = null
+        value = runCatching {
+            when (val result = flowBeeClient.check(apiKey, siteRoot)) {
+                is FlowBeeCheck.Connected -> ProviderQuota.Balance(result.balanceText)
+                is FlowBeeCheck.Failed -> error(result.message)
+            }
+        }.onSuccess { cache.put(cacheKey, it) }
+    }
+    return quota
+}
+
 /** 一行显示额度，用在模型列表的提供商标题和设置项的副标题上 */
 @Composable
 fun ProviderQuotaText(
@@ -75,7 +116,7 @@ fun ProviderQuotaText(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified
 ) {
-    if (!providerSetting.supportsQuota) return
+    if (!providerSetting.showsQuota) return
 
     val result = rememberProviderQuota(providerSetting)
     val quota = result?.getOrNull()

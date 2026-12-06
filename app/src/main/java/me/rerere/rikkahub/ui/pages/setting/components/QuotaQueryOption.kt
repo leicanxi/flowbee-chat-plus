@@ -37,6 +37,7 @@ import me.rerere.ai.provider.renderQuotaTemplate
 import me.rerere.common.http.isJsonExprValid
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
+import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -183,6 +184,32 @@ fun SettingProviderQuotaQuery(
                 }
             }
         }
+    }
+}
+
+/**
+ * 内置 FlowBee 的额度行。
+ *
+ * 余额由站点接口直接给出（见 `FlowBeeClient`），不像其它提供商那样由用户配置一条
+ * 查询（[QuotaQuery]），所以这一项只展示、不提供编辑器 —— 留一个编辑入口只会让人
+ * 以为改了它就能换余额口径。
+ */
+@Composable
+fun SettingProviderFlowBeeQuota(
+    provider: ProviderSetting.ApiKey,
+    modifier: Modifier = Modifier,
+) {
+    CardGroup(modifier = modifier) {
+        item(
+            headlineContent = { Text(stringResource(R.string.setting_provider_page_balance_info)) },
+            supportingContent = {
+                if (provider.apiKey.isNotBlank()) {
+                    ProviderQuotaText(providerSetting = provider)
+                } else {
+                    Text(stringResource(R.string.setting_page_flowbee_balance_unknown))
+                }
+            },
+        )
     }
 }
 

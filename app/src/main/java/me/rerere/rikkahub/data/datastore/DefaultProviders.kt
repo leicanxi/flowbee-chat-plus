@@ -10,8 +10,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.QuotaQuery
+import me.rerere.ai.provider.supportsQuota
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.flowbee.FlowBeeDefaults
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import kotlin.uuid.Uuid
 
@@ -51,6 +51,19 @@ val ProviderSetting.hasUserKey: Boolean
         is ProviderSetting.Account -> credential != null
     }
 
+/** 内置 FlowBee 提供商：设置页卡片、模型列表与提供商详情页的余额读的是同一份数据。 */
+val ProviderSetting.isBuiltInFlowBee: Boolean
+    get() = id == FLOWBEE_PROVIDER_ID
+
+/**
+ * 界面上是否要显示额度。
+ *
+ * 内置 FlowBee 的余额由 [FlowBeeClient] 直接给出（见 DEFAULT_PROVIDERS 里那一段说明），
+ * 与 `quotaQuery` 开关无关，但没填密钥时也没什么可显示；其余提供商沿用原有判定。
+ */
+val ProviderSetting.showsQuota: Boolean
+    get() = if (isBuiltInFlowBee) hasUserKey else supportsQuota
+
 val DEFAULT_PROVIDERS = listOf(
     ProviderSetting.OpenAI(
         id = FLOWBEE_PROVIDER_ID,
@@ -59,22 +72,14 @@ val DEFAULT_PROVIDERS = listOf(
         apiKey = "",
         enabled = true,
         builtIn = true,
-        // 余额取**账户额度**：`user_quota` 是站点在 `/api/usage/token/` 响应里补的字段。
-        // 令牌自己的 `total_available` 对默认创建的无限额度令牌恒为 0，没有参考价值。
+        // 余额**不走**通用的 quotaQuery：那套机制只能用一条写死的 resultPath 表达式
+        // 描述怎么取值，而这条链路要先看响应里有没有 `user_quota`、再按 `/api/status`
+        // 的实时配置与汇率换算，表达式表达不了；缺字段时它还会静默求值成 0，把
+        // 「查不到」显示成「余额为零」。改由 FlowBeeClient 统一提供，三个显示位置
+        // （设置页卡片、模型列表、提供商详情页）共用同一条链路与同一个口径。
         //
-        // 地址必须是**绝对地址**：相对路径会被 `getBalance` 拼在 baseUrl（本站是 `.../v1`）后面，
-        // 实际请求到 `/v1/api/usage/token/` —— 实测 404（见 FlowBeeDefaults.TOKEN_USAGE_URL）。
-        //
-        // 两处硬编码，站点那边变了要一起看：
-        // - `/ 500000` 是 `quota_per_unit`。设置页那张卡片读 `/api/status` 的实时配置，不受这里影响；
-        //   这里只是详情页的一行数字，按当前配置写死即可。
-        // - 表达式语言没有兜底语法，响应里缺 `user_quota` 时会静默求值成 0.00（见 JsonExpression），
-        //   也就是**站点要先部署这个字段**，否则详情页会显示成没钱。
-        quotaQuery = QuotaQuery(
-            enabled = true,
-            url = FlowBeeDefaults.TOKEN_USAGE_URL,
-            resultPath = "data.user_quota / 500000",
-        ),
+        // 界面上的显隐由 `showsQuota` 判断：填了密钥才显示，
+        // 详情页也不会再给出那个没用的额度查询编辑器。
         description = {
             Text(
                 text = buildAnnotatedString {

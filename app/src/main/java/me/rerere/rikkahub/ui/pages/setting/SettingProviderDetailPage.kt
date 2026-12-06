@@ -110,6 +110,7 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.preserveCredential
+import me.rerere.rikkahub.data.datastore.isBuiltInFlowBee
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.ModelAbilityTag
 import me.rerere.rikkahub.ui.components.ai.ModelModalityTag
@@ -140,6 +141,7 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.CustomBodies
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestDialog
+import me.rerere.rikkahub.ui.pages.setting.components.SettingProviderFlowBeeQuota
 import me.rerere.rikkahub.ui.pages.setting.components.SettingProviderQuotaQuery
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.extendColors
@@ -332,14 +334,19 @@ private fun SettingProviderConfigPage(
 
             // 账号类的额度查询写死在 Provider 里，没有这一项
             (internalProvider as? ProviderSetting.ApiKey)?.let { apiKeyProvider ->
-                SettingProviderQuotaQuery(
-                    provider = apiKeyProvider,
-                    // 额度按已保存的配置查，没开就不留这一行
-                    supportingContent = if (provider.supportsQuota) {
-                        { ProviderQuotaText(providerSetting = provider) }
-                    } else null,
-                    onEdit = { internalProvider = apiKeyProvider.withQuotaQuery(it) }
-                )
+                if (apiKeyProvider.isBuiltInFlowBee) {
+                    // FlowBee 的余额来自站点接口，没有可配置的查询（见 FlowBeeClient）
+                    SettingProviderFlowBeeQuota(provider = apiKeyProvider)
+                } else {
+                    SettingProviderQuotaQuery(
+                        provider = apiKeyProvider,
+                        // 额度按已保存的配置查，没开就不留这一行
+                        supportingContent = if (provider.supportsQuota) {
+                            { ProviderQuotaText(providerSetting = provider) }
+                        } else null,
+                        onEdit = { internalProvider = apiKeyProvider.withQuotaQuery(it) },
+                    )
+                }
             }
 
             // 硅基流动图标
