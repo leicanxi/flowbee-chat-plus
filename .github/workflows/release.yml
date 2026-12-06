@@ -23,9 +23,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      AWS_EC2_METADATA_DISABLED: "true"
-      R2_BUCKET: pb-files
-      R2_PUBLIC_BASE: https://fbc-dl.flowbee.top
+      # 自更新下载站的对外地址；存储是自有服务器（见下方 publish 步骤）
+      PUBLISH_BASE_URL: https://fbc-dl.flowbee.top
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,14 +106,27 @@ jobs:
         env:
           FLOWBEE_BUILD_NUMBER: ${{ github.run_number }}
         # 只打 github 风味：play 风味关掉了自更新（IS_PLAY_STORE=true），
-        # 是上游为 Play 商店准备的特化版本，我们走 R2 自更新用不到。
+        # 是上游为 Play 商店准备的特化版本，我们走自有下载站自更新用不到。
         run: ./gradlew :app:assembleGithubRelease
 
-      - name: Publish to R2
+      # 部署私钥写入 ~/.ssh，供后面的 rsync 使用；主机指纹由脚本里的
+      # StrictHostKeyChecking=accept-new 首次连接时自动记录
+      - name: Set up deploy SSH key
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SSH_PRIVATE_KEY:?仓库密钥 SSH_PRIVATE_KEY 未配置：部署服务器私钥内容}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+      - name: Publish to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PATH: ${{ secrets.SSH_PATH }}
           BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           COMMIT_SHA: ${{ github.sha }}

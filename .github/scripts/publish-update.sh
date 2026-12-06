@@ -1,38 +1,47 @@
 #!/usr/bin/env bash
 #
-# 把构建产物发布到 Cloudflare R2（FlowBee App 的自更新通道）
+# 把构建产物发布到自有服务器（FlowBee App 的自更新通道）
+#
+# 之前是传到 Cloudflare R2；换成自有香港服务器后，国内下载从 ~30KB/s~1MB/s 的不稳定
+# 变成 ~2MB/s 且稳定（Cloudflare 免费版没有中国节点，都被路由到西雅图）。
 #
 # 需要的环境变量：
-#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY   R2 API 令牌（workflow 从 Secrets 注入）
-#   R2_ENDPOINT        形如 https://<accountid>.r2.cloudflarestorage.com
-#   R2_BUCKET          存储桶名（pb-files）
-#   R2_PUBLIC_BASE     绑在桶上的自定义域名，形如 https://fbc-dl.flowbee.top
+#   SSH_HOST           服务器地址，如 154.219.110.50
+#   SSH_USER           登录用户，默认 root
+#   SSH_PORT           SSH 端口，默认 22
+#   SSH_PATH           服务器上站点根目录，如 /opt/caddy/data/fbc-dl
+#   PUBLISH_BASE_URL   对外访问的根地址，如 https://fbc-dl.flowbee.top
 #   BUILD_NUMBER       CI 构建序号，单调递增
 #   VERSION_NAME       App 上显示的版本号
 #   APK_FILE           要发布的 APK（arm64-v8a）
 #   COMMIT_SHA         本次提交（可选，默认取当前 HEAD）
 #
-# 产出两个文件：
-#   app/update.json                      固定地址，App 靠它判断有没有新版本
-#   app/flowbee-<版本>-arm64-v8a.apk     每次构建一个新文件（旧链接永久有效，方便回滚）
+# 产出三个文件（都在 $SSH_PATH/app/ 下）：
+#   update.json                          固定地址，App 靠它判断有没有新版本
+#   flowbee-<版本>-arm64-v8a.apk         每次构建一个新文件（旧链接永久有效，方便回滚）
+#   latest.apk                           固定入口，永远指向刚发布的这一版
 #
 set -euo pipefail
 
-: "${R2_ENDPOINT:?缺少 R2_ENDPOINT}" "${R2_BUCKET:?缺少 R2_BUCKET}" "${R2_PUBLIC_BASE:?缺少 R2_PUBLIC_BASE}"
+: "${SSH_HOST:?缺少 SSH_HOST}" "${SSH_PATH:?缺少 SSH_PATH}"
+: "${PUBLISH_BASE_URL:?缺少 PUBLISH_BASE_URL}"
 : "${BUILD_NUMBER:?缺少 BUILD_NUMBER}" "${VERSION_NAME:?缺少 VERSION_NAME}" "${APK_FILE:?缺少 APK_FILE}"
+SSH_USER="${SSH_USER:-root}"
+SSH_PORT="${SSH_PORT:-22}"
 COMMIT_SHA="${COMMIT_SHA:-$(git rev-parse HEAD)}"
 
-UPDATE_KEY="app/update.json"
-UPDATE_URL="$R2_PUBLIC_BASE/$UPDATE_KEY"
+UPDATE_URL="$PUBLISH_BASE_URL/app/update.json"
 APK_NAME="flowbee-${VERSION_NAME}-arm64-v8a.apk"
-APK_KEY="app/$APK_NAME"
-APK_URL="$R2_PUBLIC_BASE/$APK_KEY"
+APK_URL="$PUBLISH_BASE_URL/app/$APK_NAME"
 KEEP_APK=5
-R2_REGION="${R2_REGION:-auto}"
+REMOTE="$SSH_USER@$SSH_HOST"
 
-aws_s3() {
-  aws --endpoint-url "$R2_ENDPOINT" --region "$R2_REGION" "$@"
-}
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -p "$SSH_PORT")
+# -n 很关键：脚本里有 `while read ... < <(ssh ...)` 这类用法，
+# ssh 不接 /dev/null 的话会把循环剩余的 stdin 读走，循环只跑一次。
+remote() { ssh -n "${SSH_OPTS[@]}" "$REMOTE" "$@"; }
+# rsync 需要把 ssh 选项拼成一个字符串
+RSYNC_SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -p $SSH_PORT"
 
 # ——— 读取上一次的发布信息（拿上次的提交号，用来算"这次改了什么"）———
 echo "==> 读取上一次的更新说明：$UPDATE_URL"
@@ -95,36 +104,16 @@ if [ -z "${CHANGELOG//[[:space:]]/}" ]; then
   CHANGELOG="- 常规更新与问题修复"
 fi
 
-# ⚠️ --checksum-algorithm CRC32 不能省：
-# AWS CLI 2.23.0 起默认改发 CRC64-NVME 校验和，而 R2 不支持它，上传会直接报 InternalError。
-# 这是 R2 官方文档给出的规避方式（CLI 版本 2.22.35 / 1.36.40 无此问题）。
-# 上传时必须显式指定，删除/列举不受影响。
-
-# ——— 先传安装包，后传说明：保证用户不会看到一个安装包还不存在的版本 ———
-echo "==> 上传安装包：$APK_KEY"
-aws_s3 s3 cp "$APK_FILE" "s3://$R2_BUCKET/$APK_KEY" \
-  --checksum-algorithm CRC32 \
-  --content-type "application/vnd.android.package-archive" \
-  --cache-control "public, max-age=31536000, immutable"
-
-# ——— 固定入口：同一份包另存一份 app/latest.apk ———
-# 版本包的文件名带版本号，每次发版都变，官网/落地页/公众号贴的链接没法跟着变。
-# latest.apk 永远指向刚发布的这一版，页面只要写死它，以后发版不用再改页面。
-# ⚠️ 这里**绝不能沿用 immutable**：latest.apk 的内容每次发版都换，
-#    长缓存会让用户一直下到旧包，而且他们自己清不掉，只能干等缓存过期。
-LATEST_KEY="app/latest.apk"
-LATEST_URL="$R2_PUBLIC_BASE/$LATEST_KEY"
-echo "==> 上传固定入口：$LATEST_KEY"
-aws_s3 s3 cp "$APK_FILE" "s3://$R2_BUCKET/$LATEST_KEY" \
-  --checksum-algorithm CRC32 \
-  --content-type "application/vnd.android.package-archive" \
-  --cache-control "public, max-age=60"
-
+# ——— 生成 update.json ———
 APK_BYTES="$(stat -c%s "$APK_FILE" 2>/dev/null || stat -f%z "$APK_FILE")"
 APK_SIZE="$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f MB", b/1048576 }')"
 PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-BODY_FILE="$(mktemp)"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/app"
+
+BODY_FILE="$STAGE/app/update.json"
 VERSION_NAME="$VERSION_NAME" \
 BUILD_NUMBER="$BUILD_NUMBER" \
 PUBLISHED_AT="$PUBLISHED_AT" \
@@ -156,29 +145,41 @@ with open(sys.argv[1], "w", encoding="utf-8") as handle:
     handle.write("\n")
 PY
 
-echo "==> 上传更新说明：$UPDATE_KEY"
-aws_s3 s3 cp "$BODY_FILE" "s3://$R2_BUCKET/$UPDATE_KEY" \
-  --checksum-algorithm CRC32 \
-  --content-type "application/json; charset=utf-8" \
-  --cache-control "public, max-age=60"
-# 用 command rm 绕过 shell 里可能存在的 rm 包装（回收站包装对 /tmp 路径会失败）
-command rm -f "$BODY_FILE"
+# 固定入口：同一份包另存一份 latest.apk。
+# 版本包的文件名带版本号，每次发版都变，官网/落地页/公众号贴的链接没法跟着变，
+# latest.apk 永远指向刚发布的这一版，页面只要写死它，以后发版不用再改页面。
+cp "$APK_FILE" "$STAGE/app/$APK_NAME"
+cp "$APK_FILE" "$STAGE/app/latest.apk"
+
+# ——— 上传：先传安装包，最后传 update.json ———
+# 顺序很重要：update.json 一旦指向某版本，用户就会去下那个包；
+# 最后传它，保证用户拿到 update.json 时对应的安装包已经在了。
+echo "==> 上传安装包：app/$APK_NAME"
+rsync -az -e "$RSYNC_SSH" \
+  "$STAGE/app/$APK_NAME" "$REMOTE:$SSH_PATH/app/"
+
+echo "==> 上传固定入口：app/latest.apk"
+rsync -az -e "$RSYNC_SSH" \
+  "$STAGE/app/latest.apk" "$REMOTE:$SSH_PATH/app/"
+
+echo "==> 上传更新说明：app/update.json"
+rsync -az -e "$RSYNC_SSH" \
+  "$STAGE/app/update.json" "$REMOTE:$SSH_PATH/app/"
 
 # ——— 只保留最近 $KEEP_APK 个安装包，旧的删掉，避免存储无限堆积 ———
 echo "==> 清理旧安装包（保留最近 $KEEP_APK 个）"
-LIST="$(aws_s3 s3 ls "s3://$R2_BUCKET/app/" | grep -E '\.apk$' | grep -v 'latest\.apk$' | sort || true)"
-TO_DELETE="$(printf '%s\n' "$LIST" | grep -v '^[[:space:]]*$' | head -n "-$KEEP_APK" || true)"
+# ls -1t 按修改时间新→旧，latest.apk 不算在内，跳过前 KEEP_APK 个，剩下的删掉
+TO_DELETE="$(remote "ls -1t '$SSH_PATH/app/'*.apk 2>/dev/null | grep -v 'latest.apk\$' | tail -n +$((KEEP_APK + 1))" || true)"
 if [ -n "${TO_DELETE//[[:space:]]/}" ]; then
-  while IFS= read -r line; do
-    [ -z "${line//[[:space:]]/}" ] && continue
-    key="$(awk '{print $4}' <<<"$line")"
+  while IFS= read -r key; do
+    [ -z "${key//[[:space:]]/}" ] && continue
     echo "    删除 $key"
-    aws_s3 s3 rm "s3://$R2_BUCKET/$key"
+    remote "rm -f '$key'"
   done <<<"$TO_DELETE"
 else
   echo "    无需清理"
 fi
 
-echo "==> 发布完成：$VERSION_NAME（build $BUILD_NUMBER）"
+echo "==> 发布完成：${VERSION_NAME}（build ${BUILD_NUMBER}）"
 echo "    安装包：$APK_URL"
 echo "    更新说明：$UPDATE_URL"
