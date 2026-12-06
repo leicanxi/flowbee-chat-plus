@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -20,7 +21,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
@@ -68,6 +67,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
+import me.rerere.hugeicons.stroke.Edit03
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.MessageAdd01
@@ -627,6 +627,7 @@ private fun TopBar(
     val titleState = useEditState<String> {
         onUpdateTitle(it)
     }
+    val editTitleWarning = stringResource(R.string.chat_page_edit_title_warning)
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -639,47 +640,34 @@ private fun TopBar(
                     modifier = Modifier.padding(start = 8.dp, end = 4.dp),
                 ) {
                     IconButton(
+                        modifier = Modifier.size(40.dp),
                         onClick = {
                             scope.launch { drawerState.open() }
                         }
                     ) {
-                        Icon(HugeIcons.Menu03, "Messages")
+                        Icon(HugeIcons.Menu03, "Messages", modifier = Modifier.size(22.dp))
                     }
                 }
             }
         },
         title = {
-            val editTitleWarning = stringResource(R.string.chat_page_edit_title_warning)
-            Surface(
-                onClick = {
-                    if (conversation.messageNodes.isNotEmpty()) {
-                        titleState.open(conversation.title)
-                    } else {
-                        toaster.show(editTitleWarning, type = ToastType.Warning)
-                    }
-                },
-                color = Color.Transparent,
-            ) {
-                Column {
-                    val provider = chatModel?.findProvider(providers = settings.providers, checkOverwrite = false)
-                    Text(
-                        text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (chatModel != null && provider != null) {
-                        Text(
-                            text = "${assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }} / ${chatModel.displayName} (${provider.name})",
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 1,
-                            color = LocalContentColor.current.copy(0.65f),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
-                            )
-                        )
-                    }
-                }
+            // 顶栏标题固定为助手 / 模型，作为页面标题；会话标题不再显示
+            val assistantName = assistant.name.ifBlank {
+                stringResource(R.string.assistant_page_default_assistant)
+            }
+            val provider = chatModel?.findProvider(providers = settings.providers, checkOverwrite = false)
+            val titleText = when {
+                chatModel == null -> assistantName
+                provider != null -> "$assistantName / ${chatModel.displayName} (${provider.name})"
+                else -> "$assistantName / ${chatModel.displayName}"
+            }
+            Column {
+                Text(
+                    text = titleText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         },
         actions = {
@@ -690,14 +678,22 @@ private fun TopBar(
                 modifier = Modifier.padding(start = 4.dp, end = 8.dp),
             ) {
                 IconButton(
+                    modifier = Modifier.size(40.dp),
                     onClick = {
                         onNewChat()
                     }
                 ) {
-                    Icon(HugeIcons.MessageAdd01, "New Message")
+                    Icon(HugeIcons.MessageAdd01, "New Message", modifier = Modifier.size(22.dp))
                 }
                 ChatPageMenu(
                     enabled = conversation.messageNodes.isNotEmpty(),
+                    onRename = {
+                        if (conversation.messageNodes.isNotEmpty()) {
+                            titleState.open(conversation.title)
+                        } else {
+                            toaster.show(editTitleWarning, type = ToastType.Warning)
+                        }
+                    },
                     onShowOverview = onShowOverview,
                     onExport = onExport,
                     onDelete = onDelete,
@@ -747,6 +743,7 @@ private fun TopBar(
 @Composable
 private fun ChatPageMenu(
     enabled: Boolean,
+    onRename: () -> Unit,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
@@ -788,19 +785,26 @@ private fun ChatPageMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 3)) {
+                MenuItem(
+                    text = stringResource(R.string.chat_page_rename),
+                    icon = HugeIcons.Edit03,
+                    index = 0,
+                    count = 3,
+                    onClick = onRename,
+                )
                 MenuItem(
                     text = stringResource(R.string.chat_page_conversation_map),
                     icon = HugeIcons.LeftToRightListBullet,
-                    index = 0,
-                    count = 2,
+                    index = 1,
+                    count = 3,
                     onClick = onShowOverview,
                 )
                 MenuItem(
                     text = stringResource(R.string.export_title),
                     icon = HugeIcons.Share04,
-                    index = 1,
-                    count = 2,
+                    index = 2,
+                    count = 3,
                     onClick = onExport,
                 )
             }

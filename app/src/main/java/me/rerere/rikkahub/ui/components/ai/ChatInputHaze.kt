@@ -1,9 +1,12 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -88,4 +91,39 @@ private fun GlassStyleScope.appearanceResponse(dark: Boolean) {
         whitePoint(GlassDefaults.whitePoint)
         chromaMultiplier(GlassDefaults.chromaMultiplier)
     }
+}
+
+/**
+ * 玻璃效果是否已接管描边。
+ *
+ * `hazeGlass` 会沿形状自己绘制一圈自然的高光边（外侧暗描边 + 上下内侧亮带，
+ * 左右比上下更强），而 `hazeBlur` 只做模糊、不画边。所以开启玻璃时再叠一层
+ * 均匀的 `BorderStroke` 会跟玻璃边打架，看起来生硬；模糊/无效果时才需要手动描边。
+ */
+@Composable
+internal fun chatEffectDrawsOwnEdge(displaySetting: DisplaySetting): Boolean {
+    return displaySetting.enableBlurEffect &&
+        displaySetting.backgroundEffectType == BackgroundEffectType.GLASS
+}
+
+/**
+ * 输入框 / 顶栏胶囊的描边。
+ *
+ * 玻璃生效时返回 `null`，交给玻璃自己的边缘；否则用一条竖向渐变描边代替平铺单色，
+ * 顶部略亮、侧面收暗、底部回补一点，模拟液态玻璃受上方光照的轮廓，而不是均匀的一圈硬线。
+ */
+@Composable
+internal fun chatInputBorder(displaySetting: DisplaySetting): BorderStroke? {
+    if (chatEffectDrawsOwnEdge(displaySetting)) return null
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    return BorderStroke(
+        width = 1.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                outline.copy(alpha = 0.6f),
+                outline.copy(alpha = 0.22f),
+                outline.copy(alpha = 0.45f),
+            ),
+        ),
+    )
 }

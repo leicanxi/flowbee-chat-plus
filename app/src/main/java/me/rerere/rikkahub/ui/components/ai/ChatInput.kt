@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -242,7 +243,11 @@ fun ChatInput(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(containerShape)
+                    // 玻璃会自己沿形状绘制边缘，额外 clip 会把那条边裁掉，所以只在没有玻璃边时裁
+                    .then(
+                        if (chatEffectDrawsOwnEdge(settings.displaySetting)) Modifier
+                        else Modifier.clip(containerShape)
+                    )
                     .chatInputHaze(
                         hazeState = hazeState,
                         displaySetting = settings.displaySetting,
@@ -251,11 +256,11 @@ fun ChatInput(
                     ),
                 shape = containerShape,
                 tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                border = chatInputBorder(settings.displaySetting),
                 color = if (settings.displaySetting.enableBlurEffect) Color.Transparent else containerColor,
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     if (voiceState.phase != VoicePhase.Off) {
@@ -616,6 +621,9 @@ private fun TextInputRow(
             state = state.textContent,
             modifier = Modifier
                 .fillMaxWidth()
+                // 比 Material 默认 56dp 矮一点；设了非 0 的最小高度后 TextField 自带的
+                // defaultMinSize 就不再生效，多行时仍可按行增长
+                .heightIn(min = 46.dp)
                 .testTag("chat_input")
                 .contentReceiver(receiveContentListener)
                 .onFocusChanged {
@@ -626,6 +634,7 @@ private fun TextInputRow(
                 Text(stringResource(R.string.chat_input_placeholder))
             },
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default
@@ -648,6 +657,7 @@ private fun TextInputRow(
                 ) {
                     if (isFocused) {
                         IconButton(
+                            modifier = Modifier.size(40.dp),
                             onClick = {
                                 isFullScreen = !isFullScreen
                             }) {
@@ -768,6 +778,7 @@ private fun QuickMessageButton(
     var expanded by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
     IconButton(
+        modifier = Modifier.size(40.dp),
         onClick = {
             expanded = !expanded
         }) {
