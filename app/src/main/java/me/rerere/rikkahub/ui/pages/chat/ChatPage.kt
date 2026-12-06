@@ -11,9 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenuGroup
@@ -88,6 +94,7 @@ import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatTopBarCapsule
+import me.rerere.rikkahub.ui.components.ai.chatInputHaze
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.SearchMode
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
@@ -526,6 +533,7 @@ private fun ChatPageContent(
                 assistant = assistant,
                 chatModel = currentChatModel,
                 vm = vm,
+                hazeState = hazeState,
                 attachmentPickerActions = attachmentPickerActions,
                 onStartVoiceMode = onStartVoiceMode,
                 onDismiss = { showFilesSheet = false },
@@ -542,6 +550,7 @@ private fun ChatFilesPickerSheet(
     assistant: Assistant,
     chatModel: Model?,
     vm: ChatVM,
+    hazeState: HazeState,
     attachmentPickerActions: ChatAttachmentPickerActions,
     onStartVoiceMode: () -> Unit,
     onDismiss: () -> Unit,
@@ -560,49 +569,79 @@ private fun ChatFilesPickerSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
+    val displaySetting = setting.displaySetting
+    val blurEffectEnabled = displaySetting.enableBlurEffect
+    // 直接用 M3 的 sheet 轮廓，玻璃和容器共用同一个 shape
+    val sheetShape = BottomSheetDefaults.ExpandedShape
+    val sheetContainerColor = BottomSheetDefaults.ContainerColor
     ModalBottomSheet(
         sheetState = filesSheetState,
         onDismissRequest = { dismissAll() },
+        shape = sheetShape,
+        // 玻璃时把底色让给 haze 绘制，避免在不透明底色上再叠一层玻璃
+        containerColor = if (blurEffectEnabled) Color.Transparent else sheetContainerColor,
+        // 拖拽条挪进内容层，让它和玻璃一起铺满整个 sheet
+        dragHandle = null,
+        // 让玻璃铺满整块 sheet（否则四周安全区会露出透明的一条），安全区补在内容层里
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        FilesPicker(
-            conversation = conversation,
-            state = inputState,
-            assistant = assistant,
-            chatModel = chatModel,
-            mcpManager = vm.mcpManager,
-            onCompressContext = vm::handleCompressContext,
-            onUpdateAssistant = vm::updateAssistant,
-            onUpdateWorkspaceCwd = vm::updateWorkspaceCwd,
-            onUpdateSearchMode = { mode ->
-                vm.updateSearch(
-                    enableWebSearch = mode == SearchMode.LOCAL,
-                    builtInSearch = mode == SearchMode.BUILT_IN,
-                )
-            },
-            onUpdateSearchService = { index ->
-                vm.updateSettings { it.copy(searchServiceSelected = index) }
-            },
-            showCompressDialog = showCompressDialog,
-            onShowCompressDialogChange = { showCompressDialog = it },
-            onDismiss = { dismissAll() },
-            onTakePic = attachmentPickerActions.onTakePicture,
-            onPickImage = attachmentPickerActions.onPickImage,
-            onPickVideo = attachmentPickerActions.onPickVideo,
-            onPickAudio = attachmentPickerActions.onPickAudio,
-            onPickFile = attachmentPickerActions.onPickFile,
-            onSketch = attachmentPickerActions.onSketch,
-            onStartVoiceMode = if (
-                setting.getSelectedASRProvider()?.supportsServerVadVoiceMode == true &&
-                voiceState.phase == VoicePhase.Off
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .chatInputHaze(
+                    hazeState = hazeState,
+                    displaySetting = displaySetting,
+                    containerColor = sheetContainerColor,
+                    shape = sheetShape,
+                ),
+        ) {
+            Column(
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
+                ),
             ) {
-                {
-                    dismissAll()
-                    focusManager.clearFocus(force = true)
-                    keyboardController?.hide()
-                    onStartVoiceMode()
-                }
-            } else null,
-        )
+                BottomSheetDefaults.DragHandle()
+                FilesPicker(
+                    conversation = conversation,
+                    state = inputState,
+                    assistant = assistant,
+                    chatModel = chatModel,
+                    mcpManager = vm.mcpManager,
+                    onCompressContext = vm::handleCompressContext,
+                    onUpdateAssistant = vm::updateAssistant,
+                    onUpdateWorkspaceCwd = vm::updateWorkspaceCwd,
+                    onUpdateSearchMode = { mode ->
+                        vm.updateSearch(
+                            enableWebSearch = mode == SearchMode.LOCAL,
+                            builtInSearch = mode == SearchMode.BUILT_IN,
+                        )
+                    },
+                    onUpdateSearchService = { index ->
+                        vm.updateSettings { it.copy(searchServiceSelected = index) }
+                    },
+                    showCompressDialog = showCompressDialog,
+                    onShowCompressDialogChange = { showCompressDialog = it },
+                    onDismiss = { dismissAll() },
+                    onTakePic = attachmentPickerActions.onTakePicture,
+                    onPickImage = attachmentPickerActions.onPickImage,
+                    onPickVideo = attachmentPickerActions.onPickVideo,
+                    onPickAudio = attachmentPickerActions.onPickAudio,
+                    onPickFile = attachmentPickerActions.onPickFile,
+                    onSketch = attachmentPickerActions.onSketch,
+                    onStartVoiceMode = if (
+                        setting.getSelectedASRProvider()?.supportsServerVadVoiceMode == true &&
+                        voiceState.phase == VoicePhase.Off
+                    ) {
+                        {
+                            dismissAll()
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            onStartVoiceMode()
+                        }
+                    } else null,
+                )
+            }
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -34,7 +35,7 @@ internal fun Modifier.chatInputHaze(
     hazeState: HazeState,
     displaySetting: DisplaySetting,
     containerColor: Color,
-    shape: RoundedCornerShape,
+    shape: Shape,
 ): Modifier {
     if (!displaySetting.enableBlurEffect) return this
     return when (displaySetting.backgroundEffectType) {
@@ -47,12 +48,14 @@ internal fun Modifier.chatInputHaze(
 
         BackgroundEffectType.GLASS -> {
             val darkMode = LocalDarkMode.current
+            // 玻璃的 shape 只接受 Rounded/ContinuousRounded，其它 Shape 退化成默认轮廓
+            val roundedShape = shape as? RoundedCornerShape ?: RoundedCornerShape(16.dp)
             val baseStyle = GlassStyle.material3(
                 containerColor = containerColor,
                 tint = containerColor.copy(alpha = 0.3f),
             )
             // 2.1.0 起样式按实例比较，记住它，避免每次重组都换一个新样式
-            val style = remember(baseStyle, darkMode, shape) {
+            val style = remember(baseStyle, darkMode, roundedShape) {
                 baseStyle.then {
                     appearanceResponse(dark = darkMode)
                     // Keep background text from competing with the input text.
@@ -62,7 +65,7 @@ internal fun Modifier.chatInputHaze(
                             depth = OpticalSizeValue.Fixed(0.5f),
                         )
                     }
-                    shape(shape)
+                    shape(roundedShape)
                 }
             }
             hazeGlass(

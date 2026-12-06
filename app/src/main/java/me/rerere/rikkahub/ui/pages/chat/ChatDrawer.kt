@@ -60,7 +60,6 @@ import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderAdd
-import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
@@ -390,11 +389,11 @@ fun ChatDrawerContent(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.chat_page_menu_image_generation)) },
-                            leadingIcon = { Icon(HugeIcons.Image02, null) },
+                            text = { Text(stringResource(R.string.media_creation_title)) },
+                            leadingIcon = { Icon(HugeIcons.ImageToVideo, null) },
                             onClick = {
                                 showMenuPopup = false
-                                navController.navigate(Screen.ImageGen)
+                                navController.navigate(Screen.MediaCreationSessions)
                             }
                         )
                     }
@@ -752,16 +751,6 @@ private fun DrawerActions(navController: Navigator) {
             icon = HugeIcons.TransactionHistory,
             label = stringResource(R.string.chat_page_history),
             onClick = { navController.navigate(Screen.History) },
-        )
-        DrawerEntry(
-            icon = HugeIcons.ImageToVideo,
-            label = stringResource(R.string.media_creation_title),
-            onClick = { navController.navigate(Screen.MediaCreationSessions) },
-        )
-        DrawerEntry(
-            icon = HugeIcons.LanguageCircle,
-            label = stringResource(R.string.chat_page_menu_ai_translator),
-            onClick = { navController.navigate(Screen.Translator) },
         )
     }
 }

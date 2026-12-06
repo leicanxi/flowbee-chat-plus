@@ -319,7 +319,7 @@
   <string name="donate_page_sponsor_badge_early">早期支持者</string>
   <string name="donate_page_sponsor_empty">还没有人赞助</string>
   <string name="donate_page_sponsor_failed">赞助名单加载失败</string>
-  <string name="donate_page_support_desc">打开赞助页，在网页里完成支付</string>
+  <string name="donate_page_support_desc">点击打开赞助入口，感谢支持</string>
   <string name="donate_page_support_flowbee">支持 FlowBee</string>
   <string name="donate_page_sponsor_list">赞助用户列表</string>
   <string name="donate_page_title">赞助</string>

@@ -319,7 +319,7 @@
   <string name="donate_page_sponsor_badge_early">Early supporter</string>
   <string name="donate_page_sponsor_empty">No sponsors yet</string>
   <string name="donate_page_sponsor_failed">Failed to load the sponsor list</string>
-  <string name="donate_page_support_desc">Opens the sponsor page; payment is completed there</string>
+  <string name="donate_page_support_desc">Tap to open the sponsor page. Thanks for your support.</string>
   <string name="donate_page_support_flowbee">Support FlowBee</string>
   <string name="donate_page_sponsor_list">Sponsor List</string>
   <string name="donate_page_title">Donate</string>
