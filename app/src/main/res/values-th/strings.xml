@@ -326,9 +326,7 @@
   <string name="deep_thinking">การคิดเชิงลึก</string>
   <string name="deep_thinking_seconds">ใช้เวลาคิด %1$.1f วินาที</string>
   <string name="delete">ลบ</string>
-  <string name="donate_page_afdian_desc">สำหรับผู้ใช้ 🇨🇳</string>
   <string name="donate_page_donation_methods">ช่องทางการบริจาค</string>
-  <string name="donate_page_kofi_desc">สำหรับผู้ใช้ทั่วโลก</string>
   <string name="donate_page_sponsor_list">รายชื่อผู้สนับสนุน</string>
   <string name="extensions_page_prompts">พรอมต์</string>
   <string name="extensions_page_prompts_desc">จัดการและใช้พรอมต์ที่กำหนดเอง</string>
@@ -568,7 +566,6 @@
   <string name="regenerate">สร้างใหม่</string>
   <string name="regenerate_confirm_message">คุณแน่ใจหรือไม่ว่าต้องการสร้างข้อความนี้ใหม่ ข้อความทั้งหมดที่อยู่ด้านล่างข้อความนี้จะถูกลบ</string>
   <string name="render_with_webview">แสดงผลด้วย WebView</string>
-  <string name="rikkahub_provider_description">บริการ AI ฟรีอย่างเป็นทางการ ใช้เงินสนับสนุนจากผู้ใช้เพื่อมอบโมเดลฟรีบางส่วนให้แก่ผู้ใช้ใหม่เป็นตัวเลือกสำรอง ไม่ต้องใช้ API key มีการจำกัดอัตราการใช้งานอย่างเข้มงวด หากคุณได้ซื้อบริการจากผู้ให้บริการเองแล้ว โปรดใช้ผู้ให้บริการของคุณเองให้มากที่สุด</string>
   <string name="safe_mode_assistants">ผู้ช่วย</string>
   <string name="search_detail_name">ชื่อ</string>
   <string name="search_detail_password">รหัสผ่าน</string>
@@ -1123,7 +1120,6 @@
   <string name="tts">TTS</string>
   <string name="unpin_chat">เลิกปักหมุดแชท</string>
   <string name="update_card_check_failed">ตรวจสอบการอัปเดตไม่สำเร็จ</string>
-  <string name="update_card_close">ปิด</string>
   <string name="update_card_downloading">กำลังดาวน์โหลด โปรดดูความคืบหน้าที่แถบสถานะ</string>
   <string name="update_card_new_version_found">พบเวอร์ชันใหม่ %s</string>
   <string name="update_card_unknown_error">เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ</string>
