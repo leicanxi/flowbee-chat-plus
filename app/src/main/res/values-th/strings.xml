@@ -1932,4 +1932,5 @@
   <string name="setting_display_page_chat_scroll_mode_desc">ให้ข้อความของคุณอยู่ด้านบน หรือเลื่อนตามการตอบกลับ</string>
   <string name="setting_display_page_chat_scroll_mode_pin">ปักหมุดข้อความของฉัน</string>
   <string name="setting_display_page_chat_scroll_mode_follow">ติดตามการตอบกลับ</string>
+  <string name="chat_page_title_switcher_hint">แตะที่ชื่อเรื่องเพื่อสลับระหว่างโมเดล / ผู้ช่วย / ชื่อเรื่อง กดค้างเพื่อดูเพิ่มเติม</string>
 </resources>

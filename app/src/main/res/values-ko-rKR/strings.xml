@@ -1939,4 +1939,5 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_display_page_chat_scroll_mode_desc">메시지를 상단에 유지하거나 답변과 함께 스크롤합니다</string>
   <string name="setting_display_page_chat_scroll_mode_pin">내 메시지 고정</string>
   <string name="setting_display_page_chat_scroll_mode_follow">응답 따라가기</string>
+  <string name="chat_page_title_switcher_hint">제목을 탭하면 모델 / 어시스턴트 / 제목이 전환됩니다. 길게 누르면 더 많은 작업</string>
 </resources>

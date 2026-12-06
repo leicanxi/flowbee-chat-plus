@@ -1937,4 +1937,5 @@
   <string name="setting_display_page_chat_scroll_mode_desc">讓您的訊息保持在頂端，或隨回覆一起捲動</string>
   <string name="setting_display_page_chat_scroll_mode_pin">釘選我的訊息</string>
   <string name="setting_display_page_chat_scroll_mode_follow">跟隨回覆</string>
+  <string name="chat_page_title_switcher_hint">點擊標題可在 模型 / 助手 / 標題 間切換，長按查看更多操作</string>
 </resources>

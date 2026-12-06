@@ -1939,4 +1939,5 @@
   <string name="setting_display_page_chat_scroll_mode_desc">Оставляйте сообщение вверху или прокручивайте вместе с ответом</string>
   <string name="setting_display_page_chat_scroll_mode_pin">Закрепить моё сообщение</string>
   <string name="setting_display_page_chat_scroll_mode_follow">Следовать за ответом</string>
+  <string name="chat_page_title_switcher_hint">Нажмите на заголовок, чтобы переключить модель / ассистента / название. Долгое нажатие — больше действий</string>
 </resources>
